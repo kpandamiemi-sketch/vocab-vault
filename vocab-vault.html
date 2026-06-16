@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Vocab Vault</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0f0f14;
+    --surface: #1a1a24;
+    --surface2: #22222e;
+    --border: #2a2a38;
+    --accent: #7c6ff0;
+    --accent-dim: #1e1b3a;
+    --text: #e8e6f0;
+    --text-muted: #a0a0b8;
+    --text-faint: #555;
+    --green: #4caf76;
+    --green-bg: #0e2018;
+    --green-text: #7de8a8;
+    --red: #e05555;
+    --red-bg: #200e0e;
+    --red-text: #e08080;
+  }
+  html, body { height: 100%; background: var(--bg); color: var(--text); font-family: -apple-system, 'Helvetica Neue', sans-serif; -webkit-font-smoothing: antialiased; }
+  body { display: flex; justify-content: center; }
+  #app { width: 100%; max-width: 480px; min-height: 100vh; display: flex; flex-direction: column; position: relative; }
+
+  /* Header */
+  .header { padding: 24px 16px 0; }
+  .header h1 { font-size: 22px; font-weight: 800; letter-spacing: -0.5px; color: #fff; display: flex; align-items: center; gap: 8px; }
+  .word-count { background: var(--accent); color: #fff; font-size: 11px; font-weight: 700; border-radius: 99px; padding: 2px 8px; }
+  .header-sub { font-size: 12px; color: var(--text-faint); margin-top: 3px; }
+
+  /* Tabs */
+  .tabs { display: flex; margin: 14px 16px 0; background: var(--surface); border-radius: 10px; padding: 4px; gap: 2px; }
+  .tab-btn { flex: 1; padding: 9px 0; font-size: 13px; font-weight: 600; border: none; border-radius: 7px; cursor: pointer; background: transparent; color: var(--text-faint); transition: all 0.18s; }
+  .tab-btn.active { background: var(--accent); color: #fff; }
+
+  /* Toolbar */
+  .toolbar { display: flex; gap: 8px; padding: 12px 16px 0; }
+  .search-wrap { flex: 1; position: relative; }
+  .search-wrap input { width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: 9px; padding: 9px 12px 9px 34px; color: var(--text); font-size: 14px; outline: none; transition: border-color 0.15s; }
+  .search-wrap input:focus { border-color: var(--accent); }
+  .search-wrap input::placeholder { color: var(--text-faint); }
+  .search-icon { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); font-size: 14px; pointer-events: none; }
+  .add-btn { background: var(--accent); color: #fff; border: none; border-radius: 9px; width: 42px; font-size: 22px; line-height: 1; cursor: pointer; flex-shrink: 0; transition: opacity 0.15s; }
+  .add-btn:active { opacity: 0.8; }
+
+  /* Category chips */
+  .cat-scroll { display: flex; gap: 7px; padding: 10px 16px 0; overflow-x: auto; scrollbar-width: none; }
+  .cat-scroll::-webkit-scrollbar { display: none; }
+  .cat-chip { flex-shrink: 0; padding: 5px 13px; border-radius: 99px; font-size: 12px; font-weight: 600; border: 1.5px solid var(--border); background: transparent; color: var(--text-faint); cursor: pointer; transition: all 0.15s; }
+  .cat-chip.active { border-color: var(--accent); color: #a89cf0; background: var(--accent-dim); }
+
+  /* Word list */
+  .word-list { padding: 12px 16px 100px; display: flex; flex-direction: column; gap: 9px; }
+  .word-card { background: var(--surface); border: 1px solid var(--border); border-radius: 13px; padding: 14px; cursor: pointer; transition: border-color 0.15s; }
+  .word-card:hover { border-color: var(--accent); }
+  .word-card-top { display: flex; justify-content: space-between; align-items: flex-start; }
+  .word-info { flex: 1; min-width: 0; }
+  .word-text { font-size: 17px; font-weight: 700; color: #fff; display: block; }
+  .cat-badge { display: inline-block; font-size: 10px; font-weight: 700; color: var(--accent); background: var(--accent-dim); border-radius: 99px; padding: 2px 8px; margin-top: 4px; }
+  .meaning-text { font-size: 14px; color: var(--text-muted); margin-top: 6px; }
+  .example-text { font-size: 12px; color: var(--text-faint); font-style: italic; margin-top: 8px; padding-left: 8px; border-left: 2px solid var(--accent); line-height: 1.6; }
+  .expand-hint { font-size: 11px; color: #3a3a52; margin-top: 5px; }
+  .del-btn { background: none; border: none; cursor: pointer; font-size: 16px; color: var(--text-faint); padding: 4px; border-radius: 6px; flex-shrink: 0; transition: color 0.15s; margin-left: 8px; }
+  .del-btn:hover { color: var(--red); }
+
+  /* Empty */
+  .empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 70px 20px; color: var(--text-faint); font-size: 14px; text-align: center; line-height: 1.8; }
+  .empty-icon { font-size: 44px; }
+
+  /* Mode container */
+  .mode-wrap { padding: 16px 16px 100px; display: flex; flex-direction: column; gap: 16px; }
+
+  /* Progress */
+  .progress-track { height: 3px; background: var(--border); border-radius: 99px; overflow: hidden; }
+  .progress-fill { height: 100%; background: var(--accent); border-radius: 99px; transition: width 0.3s ease; }
+  .card-counter { font-size: 12px; color: var(--text-faint); text-align: center; }
+
+  /* Flashcard */
+  .fc-scene { perspective: 1000px; height: 240px; cursor: pointer; }
+  .fc-inner { position: relative; width: 100%; height: 100%; transition: transform 0.42s ease; transform-style: preserve-3d; }
+  .fc-scene.flipped .fc-inner { transform: rotateY(180deg); }
+  .fc-face { position: absolute; width: 100%; height: 100%; backface-visibility: hidden; -webkit-backface-visibility: hidden; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center; }
+  .fc-front { background: var(--surface); border: 1px solid var(--border); }
+  .fc-back { background: var(--accent-dim); border: 1px solid var(--accent); transform: rotateY(180deg); }
+  .fc-label { font-size: 10px; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; color: var(--accent); }
+  .fc-word { font-size: 28px; font-weight: 800; color: #fff; line-height: 1.2; }
+  .fc-meaning { font-size: 20px; font-weight: 700; color: #c8c0ff; line-height: 1.3; }
+  .fc-example { font-size: 12px; color: #888; font-style: italic; line-height: 1.6; max-width: 90%; }
+  .fc-hint { font-size: 12px; color: var(--text-faint); }
+
+  /* Nav buttons */
+  .nav-row { display: flex; gap: 8px; justify-content: center; }
+  .nav-btn { background: var(--surface); border: 1px solid var(--border); color: var(--text-muted); border-radius: 9px; padding: 10px 16px; font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.15s; }
+  .nav-btn:hover { border-color: var(--accent); color: #fff; }
+
+  /* Quiz */
+  .score-row { display: flex; justify-content: space-between; font-size: 13px; color: var(--text-faint); }
+  .accuracy { font-weight: 700; color: var(--accent); }
+  .quiz-q { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px; }
+  .quiz-label { font-size: 10px; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; color: var(--accent); margin-bottom: 10px; }
+  .quiz-meaning { font-size: 20px; font-weight: 700; color: #fff; line-height: 1.4; }
+  .quiz-example { font-size: 12px; color: var(--text-faint); font-style: italic; margin-top: 10px; line-height: 1.6; }
+  .choices { display: flex; flex-direction: column; gap: 9px; }
+  .choice { background: var(--surface); border: 1.5px solid var(--border); border-radius: 11px; padding: 14px 16px; font-size: 15px; font-weight: 600; color: var(--text-muted); text-align: left; cursor: pointer; transition: all 0.15s; width: 100%; }
+  .choice:hover:not(:disabled) { border-color: var(--accent); color: #fff; }
+  .choice.correct { border-color: var(--green); background: var(--green-bg); color: var(--green-text); }
+  .choice.wrong { border-color: var(--red); background: var(--red-bg); color: var(--red-text); }
+  .result-bar { display: flex; align-items: center; justify-content: space-between; border-radius: 11px; padding: 14px 16px; font-size: 14px; font-weight: 700; }
+  .result-bar.correct { background: var(--green-bg); color: var(--green-text); border: 1px solid var(--green); }
+  .result-bar.wrong { background: var(--red-bg); color: var(--red-text); border: 1px solid var(--red); }
+  .next-btn { background: var(--accent); color: #fff; border: none; border-radius: 8px; padding: 8px 14px; font-size: 13px; font-weight: 700; cursor: pointer; }
+
+  /* Modal */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 200; display: flex; align-items: flex-end; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+  .modal-overlay.open { opacity: 1; pointer-events: all; }
+  .modal { width: 100%; max-width: 480px; margin: 0 auto; background: var(--surface); border-radius: 20px 20px 0 0; padding: 20px 16px 44px; display: flex; flex-direction: column; gap: 14px; max-height: 92vh; overflow-y: auto; transform: translateY(30px); transition: transform 0.25s ease; }
+  .modal-overlay.open .modal { transform: translateY(0); }
+  .modal-head { display: flex; justify-content: space-between; align-items: center; }
+  .modal-head h2 { font-size: 18px; font-weight: 700; color: #fff; }
+  .close-btn { background: var(--surface2); border: none; color: var(--text-muted); width: 30px; height: 30px; border-radius: 99px; font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field label { font-size: 12px; font-weight: 700; color: var(--text-faint); letter-spacing: 0.5px; }
+  .req { color: var(--red); }
+  .field input, .field textarea, .field select {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 9px;
+    padding: 10px 12px; color: var(--text); font-size: 14px; outline: none;
+    font-family: inherit; resize: none; transition: border-color 0.15s;
+  }
+  .field input:focus, .field textarea:focus, .field select:focus { border-color: var(--accent); }
+  .field input::placeholder, .field textarea::placeholder { color: var(--text-faint); }
+  .modal-actions { display: flex; gap: 10px; }
+  .btn-cancel { flex: 1; background: var(--surface2); color: var(--text-muted); border: none; border-radius: 10px; padding: 13px; font-size: 15px; font-weight: 600; cursor: pointer; }
+  .btn-save { flex: 1; background: var(--accent); color: #fff; border: none; border-radius: 10px; padding: 13px; font-size: 15px; font-weight: 700; cursor: pointer; transition: opacity 0.15s; }
+  .btn-save:disabled { opacity: 0.35; cursor: default; }
+
+  /* Toast */
+  .toast { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%) translateY(20px); background: #fff; color: #111; font-size: 13px; font-weight: 600; padding: 10px 18px; border-radius: 99px; box-shadow: 0 4px 20px rgba(0,0,0,0.3); opacity: 0; transition: all 0.25s; pointer-events: none; white-space: nowrap; z-index: 300; }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="header">
+    <h1>Vocab Vault <span class="word-count" id="wordCount">0</span></h1>
+    <div class="header-sub">英単語・フレーズを貯めて、クイズで練習</div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('list')">📖 単語帳</button>
+    <button class="tab-btn" onclick="switchTab('flash')">⚡ カード</button>
+    <button class="tab-btn" onclick="switchTab('quiz')">🎯 クイズ</button>
+  </div>
+
+  <!-- LIST TAB -->
+  <div id="tab-list">
+    <div class="toolbar">
+      <div class="search-wrap">
+        <span class="search-icon">🔍</span>
+        <input id="searchInput" placeholder="検索..." oninput="renderList()" />
+      </div>
+      <button class="add-btn" onclick="openModal()">＋</button>
+    </div>
+    <div class="cat-scroll" id="catChips"></div>
+    <div class="word-list" id="wordList"></div>
+  </div>
+
+  <!-- FLASH TAB -->
+  <div id="tab-flash" style="display:none;">
+    <div class="mode-wrap" id="flashContent"></div>
+  </div>
+
+  <!-- QUIZ TAB -->
+  <div id="tab-quiz" style="display:none;">
+    <div class="mode-wrap" id="quizContent"></div>
+  </div>
+</div>
+
+<!-- Modal -->
+<div class="modal-overlay" id="modalOverlay" onclick="handleOverlayClick(event)">
+  <div class="modal">
+    <div class="modal-head">
+      <h2>単語・フレーズを追加</h2>
+      <button class="close-btn" onclick="closeModal()">✕</button>
+    </div>
+    <div class="field">
+      <label>英単語 / フレーズ <span class="req">*</span></label>
+      <input id="fWord" placeholder="例: come to terms with" />
+    </div>
+    <div class="field">
+      <label>意味・訳 <span class="req">*</span></label>
+      <input id="fMeaning" placeholder="例: 〜を受け入れる" />
+    </div>
+    <div class="field">
+      <label>例文</label>
+      <textarea id="fExample" placeholder="例: She finally came to terms with the situation." rows="2"></textarea>
+    </div>
+    <div class="field">
+      <label>カテゴリー</label>
+      <select id="fCategory">
+        <option>日常会話</option>
+        <option>ビジネス</option>
+        <option>学術</option>
+        <option>その他</option>
+      </select>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal()">キャンセル</button>
+      <button class="btn-save" id="saveBtn" onclick="saveWord()">保存</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── State ──────────────────────────────────────────────────────
+const SAMPLE = [
+  { id:'s1', word:'hedge', meaning:'リスクを分散させる・保険をかける', example:'Companies hedge against currency risk by diversifying.', category:'ビジネス', createdAt: Date.now()-172800000 },
+  { id:'s2', word:'come to terms with', meaning:'〜を受け入れる・折り合いをつける', example:'It took time to come to terms with the new reality.', category:'日常会話', createdAt: Date.now()-86400000 },
+  { id:'s3', word:'in the pipeline', meaning:'進行中・準備中', example:'Several new projects are in the pipeline.', category:'ビジネス', createdAt: Date.now()-43200000 },
+];
+
+let words = [];
+let currentTab = 'list';
+let currentCat = 'すべて';
+
+// Flash state
+let flashDeck = [];
+let flashIdx = 0;
+let flashFlipped = false;
+
+// Quiz state
+let quizQuestion = null;
+let quizSelected = null;
+let quizScore = { correct: 0, total: 0 };
+
+// ── Storage ────────────────────────────────────────────────────
+function save() {
+  try { localStorage.setItem('vocabVault_words', JSON.stringify(words)); } catch(e) {}
+}
+function load() {
+  try {
+    const d = localStorage.getItem('vocabVault_words');
+    words = d ? JSON.parse(d) : [...SAMPLE];
+  } catch(e) { words = [...SAMPLE]; }
+}
+
+// ── Helpers ────────────────────────────────────────────────────
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
+function shuffle(a) {
+  const b = [...a];
+  for (let i = b.length-1; i > 0; i--) { const j = Math.floor(Math.random()*(i+1)); [b[i],b[j]]=[b[j],b[i]]; }
+  return b;
+}
+function filtered() {
+  const q = document.getElementById('searchInput')?.value.toLowerCase() || '';
+  return words.filter(w => {
+    const mc = currentCat === 'すべて' || w.category === currentCat;
+    const ms = !q || w.word.toLowerCase().includes(q) || w.meaning.includes(q);
+    return mc && ms;
+  });
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+// ── Tabs ───────────────────────────────────────────────────────
+function switchTab(tab) {
+  currentTab = tab;
+  ['list','flash','quiz'].forEach(t => {
+    document.getElementById('tab-'+t).style.display = t === tab ? '' : 'none';
+  });
+  document.querySelectorAll('.tab-btn').forEach((b,i) => {
+    b.classList.toggle('active', ['list','flash','quiz'][i] === tab);
+  });
+  if (tab === 'flash') initFlash();
+  if (tab === 'quiz') initQuiz();
+}
+
+// ── Category chips ─────────────────────────────────────────────
+function renderCats() {
+  const cats = ['すべて','日常会話','ビジネス','学術','その他'];
+  const el = document.getElementById('catChips');
+  el.innerHTML = cats.map(c =>
+    `<button class="cat-chip${c===currentCat?' active':''}" onclick="selectCat('${c}')">${c}</button>`
+  ).join('');
+}
+function selectCat(c) { currentCat = c; renderCats(); renderList(); }
+
+// ── Word List ──────────────────────────────────────────────────
+function renderList() {
+  document.getElementById('wordCount').textContent = words.length;
+  const list = filtered();
+  const el = document.getElementById('wordList');
+  if (!list.length) {
+    el.innerHTML = `<div class="empty"><div class="empty-icon">📝</div><div>単語がまだありません。<br>「＋」から追加してみましょう。</div></div>`;
+    return;
+  }
+  el.innerHTML = list.map(w => `
+    <div class="word-card" onclick="toggleCard('${w.id}')">
+      <div class="word-card-top">
+        <div class="word-info">
+          <span class="word-text">${escHtml(w.word)}</span>
+          <span class="cat-badge">${escHtml(w.category)}</span>
+          <div class="meaning-text">${escHtml(w.meaning)}</div>
+          ${w.example ? `<div class="example-text" id="ex-${w.id}" style="display:none">"${escHtml(w.example)}"</div>` : ''}
+          ${w.example ? `<div class="expand-hint" id="hint-${w.id}">タップして例文を表示</div>` : ''}
+        </div>
+        <button class="del-btn" onclick="event.stopPropagation();deleteWord('${w.id}')">🗑</button>
+      </div>
+    </div>`).join('');
+}
+
+function toggleCard(id) {
+  const ex = document.getElementById('ex-'+id);
+  const hint = document.getElementById('hint-'+id);
+  if (!ex) return;
+  const show = ex.style.display === 'none';
+  ex.style.display = show ? '' : 'none';
+  if (hint) hint.style.display = show ? 'none' : '';
+}
+
+function deleteWord(id) {
+  words = words.filter(w => w.id !== id);
+  save();
+  renderList();
+  showToast('削除しました');
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ── Modal ──────────────────────────────────────────────────────
+function openModal() {
+  document.getElementById('fWord').value = '';
+  document.getElementById('fMeaning').value = '';
+  document.getElementById('fExample').value = '';
+  document.getElementById('fCategory').value = '日常会話';
+  document.getElementById('modalOverlay').classList.add('open');
+  setTimeout(() => document.getElementById('fWord').focus(), 250);
+}
+function closeModal() {
+  document.getElementById('modalOverlay').classList.remove('open');
+}
+function handleOverlayClick(e) {
+  if (e.target === document.getElementById('modalOverlay')) closeModal();
+}
+function saveWord() {
+  const word = document.getElementById('fWord').value.trim();
+  const meaning = document.getElementById('fMeaning').value.trim();
+  const example = document.getElementById('fExample').value.trim();
+  const category = document.getElementById('fCategory').value;
+  if (!word || !meaning) return;
+  words.unshift({ id: uid(), word, meaning, example, category, createdAt: Date.now() });
+  save();
+  renderList();
+  closeModal();
+  showToast('追加しました ✓');
+}
+
+// ── Flashcard ──────────────────────────────────────────────────
+function initFlash() {
+  const pool = filtered().length ? filtered() : words;
+  flashDeck = shuffle(pool);
+  flashIdx = 0;
+  flashFlipped = false;
+  renderFlash();
+}
+function renderFlash() {
+  const el = document.getElementById('flashContent');
+  const pool = filtered().length ? filtered() : words;
+  if (!pool.length) {
+    el.innerHTML = `<div class="empty"><div class="empty-icon">📖</div><div>単語がありません。</div></div>`;
+    return;
+  }
+  if (!flashDeck.length) { flashDeck = shuffle(pool); flashIdx = 0; }
+  const card = flashDeck[flashIdx % flashDeck.length];
+  const pct = ((flashIdx + 1) / flashDeck.length * 100).toFixed(1);
+  el.innerHTML = `
+    <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+    <div class="card-counter">${flashIdx+1} / ${flashDeck.length}</div>
+    <div class="fc-scene${flashFlipped?' flipped':''}" id="fcScene" onclick="flipCard()">
+      <div class="fc-inner">
+        <div class="fc-face fc-front">
+          <span class="fc-label">英語</span>
+          <div class="fc-word">${escHtml(card.word)}</div>
+          <div class="fc-hint">タップして意味を見る</div>
+        </div>
+        <div class="fc-face fc-back">
+          <span class="fc-label">意味</span>
+          <div class="fc-meaning">${escHtml(card.meaning)}</div>
+          ${card.example ? `<div class="fc-example">"${escHtml(card.example)}"</div>` : ''}
+        </div>
+      </div>
+    </div>
+    <div class="nav-row">
+      <button class="nav-btn" onclick="flashNav(-1)">← 前へ</button>
+      <button class="nav-btn" onclick="initFlash()">シャッフル</button>
+      <button class="nav-btn" onclick="flashNav(1)">次へ →</button>
+    </div>`;
+}
+function flipCard() {
+  flashFlipped = !flashFlipped;
+  const sc = document.getElementById('fcScene');
+  if (sc) sc.classList.toggle('flipped', flashFlipped);
+}
+function flashNav(dir) {
+  flashFlipped = false;
+  flashIdx = (flashIdx + dir + flashDeck.length) % flashDeck.length;
+  renderFlash();
+}
+
+// ── Quiz ───────────────────────────────────────────────────────
+function initQuiz() {
+  quizScore = { correct: 0, total: 0 };
+  quizSelected = null;
+  nextQuestion();
+}
+function nextQuestion() {
+  const pool = filtered().length >= 2 ? filtered() : (words.length >= 2 ? words : null);
+  if (!pool) {
+    document.getElementById('quizContent').innerHTML = `<div class="empty"><div class="empty-icon">🎯</div><div>クイズには2単語以上必要です。</div></div>`;
+    return;
+  }
+  const sh = shuffle(pool);
+  const correct = sh[0];
+  const choices = shuffle([correct, ...sh.slice(1,4)]);
+  quizQuestion = { correct, choices };
+  quizSelected = null;
+  renderQuiz();
+}
+function renderQuiz() {
+  const el = document.getElementById('quizContent');
+  const { correct, choices } = quizQuestion;
+  const acc = quizScore.total > 0 ? Math.round(quizScore.correct/quizScore.total*100) : null;
+  el.innerHTML = `
+    <div class="score-row">
+      <span>正解: ${quizScore.correct} / ${quizScore.total}</span>
+      ${acc !== null ? `<span class="accuracy">${acc}%</span>` : ''}
+    </div>
+    <div class="quiz-q">
+      <div class="quiz-label">次の意味に合う英語は？</div>
+      <div class="quiz-meaning">${escHtml(correct.meaning)}</div>
+      ${correct.example ? `<div class="quiz-example">"${escHtml(correct.example)}"</div>` : ''}
+    </div>
+    <div class="choices">
+      ${choices.map(c => `
+        <button class="choice${quizSelected ? (c.id===correct.id?' correct':(c.id===quizSelected.id?' wrong':'')) : ''}"
+          onclick="chooseAnswer('${c.id}')" ${quizSelected?'disabled':''}>
+          ${escHtml(c.word)}
+        </button>`).join('')}
+    </div>
+    ${quizSelected ? `
+      <div class="result-bar ${quizSelected.id===correct.id?'correct':'wrong'}">
+        <span>${quizSelected.id===correct.id ? '✓ 正解！' : '✕ 正解: '+escHtml(correct.word)}</span>
+        <button class="next-btn" onclick="nextQuestion()">次の問題 →</button>
+      </div>` : ''}`;
+}
+function chooseAnswer(id) {
+  if (quizSelected) return;
+  const picked = quizQuestion.choices.find(c => c.id === id);
+  quizSelected = picked;
+  quizScore.total++;
+  if (picked.id === quizQuestion.correct.id) quizScore.correct++;
+  renderQuiz();
+}
+
+// ── Keyboard shortcuts ─────────────────────────────────────────
+document.addEventListener('keydown', e => {
+  if (document.getElementById('modalOverlay').classList.contains('open')) {
+    if (e.key === 'Escape') closeModal();
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) saveWord();
+    return;
+  }
+  if (currentTab === 'flash') {
+    if (e.key === 'ArrowLeft') flashNav(-1);
+    if (e.key === 'ArrowRight') flashNav(1);
+    if (e.key === ' ') { e.preventDefault(); flipCard(); }
+  }
+});
+
+// ── Input validation ───────────────────────────────────────────
+['fWord','fMeaning'].forEach(id => {
+  document.getElementById(id)?.addEventListener('input', () => {
+    const w = document.getElementById('fWord').value.trim();
+    const m = document.getElementById('fMeaning').value.trim();
+    document.getElementById('saveBtn').disabled = !w || !m;
+  });
+});
+document.getElementById('saveBtn').disabled = true;
+
+// ── Init ───────────────────────────────────────────────────────
+load();
+renderCats();
+renderList();
+</script>
+</body>
+</html>
